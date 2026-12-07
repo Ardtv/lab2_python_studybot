@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 
 from bot.handlers.start import router
 from bot.handlers.menu import router as menu_router
+from bot.handlers.documents import router as documents_router
 
 
 async def main() -> None:
@@ -24,6 +25,7 @@ async def main() -> None:
     dp = Dispatcher()
     dp.include_router(router)
     dp.include_router(menu_router)
+    dp.include_router(documents_router)
     async with Bot(token=token) as bot:
         await dp.start_polling(bot)
 
