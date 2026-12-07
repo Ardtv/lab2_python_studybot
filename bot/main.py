@@ -6,6 +6,7 @@ from aiogram import Bot, Dispatcher
 from dotenv import load_dotenv
 
 from bot.handlers.start import router
+from bot.handlers.menu import router as menu_router
 
 
 async def main() -> None:
@@ -22,6 +23,7 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     dp = Dispatcher()
     dp.include_router(router)
+    dp.include_router(menu_router)
     async with Bot(token=token) as bot:
         await dp.start_polling(bot)
 
