@@ -4,7 +4,7 @@ from pypdf.errors import PdfReadError, FileNotDecryptedError
 
 
 def extract_text_from_txt(file_path: Path) -> str:
-    """Извлечение текста из txt-файла"""
+    """Извлечение текста из TXT-файла"""
     try:
         return file_path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
@@ -14,7 +14,7 @@ def extract_text_from_txt(file_path: Path) -> str:
 
 
 def extract_text_from_pdf(file_path: Path) -> str:
-    """Извлекает текст из pdf-файла"""
+    """Извлекает текст из PDF-файла"""
     try:
         pdf = PdfReader(file_path)
         if len(pdf.pages) == 0:
