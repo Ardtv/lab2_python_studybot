@@ -1,10 +1,12 @@
 from pathlib import Path
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError, FileNotDecryptedError
+
+import pymupdf
+import pytesseract
+from PIL import Image
 
 
 def extract_text_from_txt(file_path: Path) -> str:
-    """Извлечение текста из TXT-файла"""
+    """Извлекает текст из TXT-файла"""
     try:
         return file_path.read_text(encoding="utf-8")
     except FileNotFoundError as error:
@@ -13,20 +15,48 @@ def extract_text_from_txt(file_path: Path) -> str:
         raise ValueError("Не удалось прочитать файл: неподдерживаемая кодировка") from error
 
 
-def extract_text_from_pdf(file_path: Path) -> str:
-    """Извлекает текст из PDF-файла"""
-    try:
-        pdf = PdfReader(file_path)
-        if len(pdf.pages) == 0:
-            raise ValueError("PDF-файл не содержит страниц")
-        result = ""
-        for page in pdf.pages:
-            result += page.extract_text() or ""
+def is_text_readable(text: str) -> bool:
+    """Проверяет, достаточно ли читаемого текста извлечено из PDF"""
+    characters = [char for char in text if not char.isspace()]
+    if len(characters) < 30:
+        return False
+    letters = sum(char.isalpha() for char in characters)
+    return letters / len(characters) >= 0.35
 
-        return result
+
+def recognize_page(page: pymupdf.Page) -> str:
+    """Распознаёт текст страницы PDF с помощью OCR"""
+    pixmap = page.get_pixmap(
+        matrix=pymupdf.Matrix(3, 3),
+        alpha=False)
+    image = Image.frombytes(
+        "RGB",
+        (pixmap.width, pixmap.height),
+        pixmap.samples)
+    return pytesseract.image_to_string(
+        image,
+        lang="rus+eng",
+        config="--psm 6")
+
+
+def extract_text_from_pdf(file_path: Path) -> str:
+    """Извлекает текст из PDF с автоматическим использованием OCR"""
+    try:
+        with pymupdf.open(file_path) as pdf:
+            if pdf.needs_pass:
+                raise ValueError("Не удалось прочитать PDF-файл: документ защищён паролем")
+            if len(pdf) == 0:
+                raise ValueError("PDF-файл не содержит страниц")
+            result = []
+            for page in pdf:
+                extracted_text = page.get_text("text")
+                if is_text_readable(extracted_text):
+                    result.append(extracted_text)
+                else:
+                    recognized_text = recognize_page(page)
+                    result.append(recognized_text)
+            return "\n".join(result)
     except FileNotFoundError as error:
         raise FileNotFoundError(f"Файл не найден: {file_path}") from error
-    except FileNotDecryptedError as error:
-        raise ValueError("Не удалось прочитать PDF-файл: документ защищён паролем") from error
-    except PdfReadError as error:
-        raise ValueError(f"Не удалось прочитать PDF-файл: файл повреждён или имеет неверный формат") from error
+    except pymupdf.FileDataError as error:
+        raise ValueError("Не удалось прочитать PDF-файл: файл повреждён или имеет неверный формат") from error

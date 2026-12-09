@@ -25,7 +25,7 @@ async def main() -> None:
     if not groq_api_key:
         raise ValueError("Ключ Groq API не найден")
     logging.basicConfig(level=logging.INFO)
-    dp = Dispatcher()
+    dp = Dispatcher(groq_api_key=groq_api_key)
     dp.include_router(router)
     dp.include_router(menu_router)
     dp.include_router(documents_router)

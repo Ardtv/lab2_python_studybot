@@ -2,6 +2,7 @@ from aiogram import Router, F
 from aiogram.types import Message
 from pathlib import Path
 from bot.services.document_processor import extract_text_from_pdf, extract_text_from_txt
+from aiogram.fsm.context import FSMContext
 
 router = Router()
 
@@ -10,7 +11,7 @@ UPLOAD_DIR = Path("data/uploads")
 
 
 @router.message(F.document)
-async def process_document(message: Message) -> None:
+async def process_document(message: Message, state: FSMContext) -> None:
     """Обрабатывает отправленный пользователем документ"""
     document = message.document
     if not document.file_name.lower().endswith((".pdf", ".txt")):
@@ -32,6 +33,8 @@ async def process_document(message: Message) -> None:
     except (FileNotFoundError, ValueError) as error:
         await message.answer(str(error))
         return
-    await message.answer(f"Файл {file_name} успешно сохранен!")
-    await message.answer(f"Получен файл: {document.file_name}\n"
-                         f"Размер: {document.file_size} байт")
+    await state.update_data(document_text=extracted_text, document_name=file_name)
+    await message.answer(
+        f"Файл {file_name} успешно сохранен!\n"
+        f"Размер: {document.file_size} байт"
+    )

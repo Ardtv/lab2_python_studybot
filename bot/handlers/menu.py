@@ -1,13 +1,48 @@
 from aiogram import Router, F
 from aiogram.types import Message
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from bot.services.llm_service import ask_llm
 
 router = Router()
 
 
+async def send_too_long_message(message: Message, text: str) -> None:
+    """Отправляет длинный текст несколькими сообщениями"""
+    max_length = 4_000
+    for start in range(0, len(text), max_length):
+        await message.answer(text[start: start + max_length])
+
+
+class QuestionState(StatesGroup):
+    """Состояния взаимодействия пользователя с учебным материалом."""
+
+    waiting_for_question = State()
+
+
 @router.message(F.text == "Задать вопрос")
-async def process_question_button(message: Message) -> None:
-    """Обрабатывает нажатие кнопки "Задать вопрос" """
-    await message.answer("Здесь ты сможешь задавать вопросы по своим учебным материалам")
+async def process_question_button(message: Message, state: FSMContext) -> None:
+    """Переводит пользователя в режим вопросов по учебному материалу."""
+    data = await state.get_data()
+    if not data.get("document_text"):
+        await message.answer("Сначала загрузите учебные материалы в формате PDF или TXT")
+        return
+    await state.set_state(QuestionState.waiting_for_question)
+    await message.answer("Напиши свой вопрос по загруженному учебному материалу")
+
+
+@router.message(QuestionState.waiting_for_question, F.text)
+async def process_user_question(message: Message, state: FSMContext, groq_api_key: str) -> None:
+    """Обрабатывает вопрос пользователя по загруженному документу"""
+    data = await state.get_data()
+    document_text = data.get("document_text")
+    question = message.text
+    prompt = ("Ответь на вопрос пользователя, используя предоставленный учебный материал.\n"
+              "Если ответа в материале нет, сообщи об этом.\n\n"
+              f"Учебный материал:\n{document_text}\n\n"
+              f"Вопрос пользователя:\n{question}")
+    answer = await ask_llm(prompt, groq_api_key)
+    await send_too_long_message(message, answer)
 
 
 @router.message(F.text == "Создать тест")
