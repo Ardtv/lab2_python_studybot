@@ -19,8 +19,11 @@ async def main() -> None:
 
     load_dotenv()
     token = os.getenv("BOT_TOKEN")
+    groq_api_key = os.getenv("GROQ_API_KEY")
     if not token:
         raise ValueError("Токен бота не найден")
+    if not groq_api_key:
+        raise ValueError("Ключ Groq API не найден")
     logging.basicConfig(level=logging.INFO)
     dp = Dispatcher()
     dp.include_router(router)
