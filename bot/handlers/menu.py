@@ -1,5 +1,4 @@
 import json
-from statistics import median
 
 from aiogram import Router, F
 from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
@@ -39,7 +38,7 @@ async def send_test_question(message: Message, state: FSMContext) -> None:
         inline_keyboard=[
             [InlineKeyboardButton(
                     text=option,
-                    callback_data=f"answer_{index}"
+                    callback_data=f"answer_{current_question}_{index}"
                 )
             ]
             for index, option in enumerate(question["options"])
@@ -84,6 +83,41 @@ async def process_test_button(message: Message, state: FSMContext, groq_api_key:
     await state.update_data(questions=questions, current_question=0, user_answers=[])
     await state.set_state(TestState.waiting_for_answer)
     await send_test_question(message, state)
+
+
+@router.callback_query(TestState.waiting_for_answer, F.data.startswith("answer_"))
+async def process_test_answer(callback: CallbackQuery, state: FSMContext) -> None:
+    """Обрабатывает ответ пользователя на вопрос теста"""
+    await callback.answer()
+    callback_data = callback.data.split("_")
+    question_index = int(callback_data[1])
+    answer_index = int(callback_data[2])
+    data = await state.get_data()
+    questions = data["questions"]
+    current_question = data["current_question"]
+    if question_index != current_question:
+        return
+    if not 0 <= answer_index < len(questions[current_question]["options"]):
+        return
+    user_answers = data.get("user_answers", [])
+    user_answers.append(answer_index)
+    await state.update_data(user_answers=user_answers)
+    current_question += 1
+    await state.update_data(current_question=current_question)
+    if current_question < len(questions):
+        await send_test_question(callback.message, state)
+    else:
+        correct_answers = 0
+        for question, user_answer in zip(questions, user_answers):
+            if user_answer + 1 == question["correct"]:
+                correct_answers += 1
+        total_questions = len(questions)
+        await callback.message.answer(
+            f"Тест завершен!\n"
+            f"Твой результат: {correct_answers} из {total_questions}"
+        )
+        await state.set_state(None)
+        await state.update_data(questions=[], current_question=0, user_answers=[])
 
 
 @router.message(F.text == "Карточки")
