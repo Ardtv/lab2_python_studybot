@@ -1,8 +1,12 @@
+import json
+from statistics import median
+
 from aiogram import Router, F
-from aiogram.types import Message
+from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from bot.services.llm_service import ask_llm
+from bot.services.test_generator import generate_test
 from groq import APIError
 
 router = Router()
@@ -16,14 +20,37 @@ async def send_too_long_message(message: Message, text: str) -> None:
 
 
 class QuestionState(StatesGroup):
-    """Состояния взаимодействия пользователя с учебным материалом."""
-
+    """Состояния взаимодействия пользователя с учебным материалом"""
     waiting_for_question = State()
+
+
+class TestState(StatesGroup):
+    """Состояние прохождения теста"""
+    waiting_for_answer = State()
+
+
+async def send_test_question(message: Message, state: FSMContext) -> None:
+    """Отправляет пользователю текущий вопрос теста"""
+    data = await state.get_data()
+    questions = data["questions"]
+    current_question = data["current_question"]
+    question = questions[current_question]
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(
+                    text=option,
+                    callback_data=f"answer_{index}"
+                )
+            ]
+            for index, option in enumerate(question["options"])
+        ]
+    )
+    await message.answer(question["question"], reply_markup=keyboard)
 
 
 @router.message(F.text == "Задать вопрос")
 async def process_question_button(message: Message, state: FSMContext) -> None:
-    """Переводит пользователя в режим вопросов по учебному материалу."""
+    """Переводит пользователя в режим вопросов по учебному материалу"""
     data = await state.get_data()
     if not data.get("document_text"):
         await message.answer("Сначала загрузите учебные материалы в формате PDF или TXT")
@@ -33,10 +60,30 @@ async def process_question_button(message: Message, state: FSMContext) -> None:
 
 
 @router.message(F.text == "Создать тест")
-async def process_test_button(message: Message, state: FSMContext) -> None:
+async def process_test_button(message: Message, state: FSMContext, groq_api_key: str) -> None:
     """Обрабатывает нажатие кнопки "Создать тест" """
     await state.set_state(None)
-    await message.answer("Здесь ты можешь создавать тесты по своим учебным материалам")
+    data = await state.get_data()
+    document_text = data.get("document_text")
+    if not document_text:
+        await message.answer("Сначала загрузите учебные материалы в формате PDF или TXT")
+        return
+    try:
+        test = await generate_test(document_text, groq_api_key)
+    except APIError:
+        await message.answer("Ошибка генерации теста. Повторите попытку или проверьте загруженные материалы")
+        return
+    try:
+        questions = json.loads(test)
+    except json.JSONDecodeError:
+        await message.answer("Не удалось обработать сгенерированный тест. Попробуйте еще раз")
+        return
+    if not isinstance(questions, list) or not questions:
+        await message.answer("Не удалось создать корректный тест. Попробуйте еще раз")
+        return
+    await state.update_data(questions=questions, current_question=0, user_answers=[])
+    await state.set_state(TestState.waiting_for_answer)
+    await send_test_question(message, state)
 
 
 @router.message(F.text == "Карточки")
