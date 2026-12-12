@@ -3,6 +3,7 @@ from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from bot.services.llm_service import ask_llm
+from groq import APIError
 
 router = Router()
 
@@ -31,6 +32,27 @@ async def process_question_button(message: Message, state: FSMContext) -> None:
     await message.answer("Напиши свой вопрос по загруженному учебному материалу")
 
 
+@router.message(F.text == "Создать тест")
+async def process_test_button(message: Message, state: FSMContext) -> None:
+    """Обрабатывает нажатие кнопки "Создать тест" """
+    await state.set_state(None)
+    await message.answer("Здесь ты можешь создавать тесты по своим учебным материалам")
+
+
+@router.message(F.text == "Карточки")
+async def process_cards_button(message: Message, state: FSMContext) -> None:
+    """Обрабатывает нажатие кнопки "Карточки" """
+    await state.set_state(None)
+    await message.answer("Здесь будут создаваться карточки для запоминания информации")
+
+
+@router.message(F.text == "Мой прогресс")
+async def process_progress_button(message: Message, state: FSMContext) -> None:
+    """Обрабатывает нажатие кнопки "Мой прогресс" """
+    await state.set_state(None)
+    await message.answer("Здесь будет отображаться твой прогресс обучения")
+
+
 @router.message(QuestionState.waiting_for_question, F.text)
 async def process_user_question(message: Message, state: FSMContext, groq_api_key: str) -> None:
     """Обрабатывает вопрос пользователя по загруженному документу"""
@@ -41,23 +63,9 @@ async def process_user_question(message: Message, state: FSMContext, groq_api_ke
               "Если ответа в материале нет, сообщи об этом.\n\n"
               f"Учебный материал:\n{document_text}\n\n"
               f"Вопрос пользователя:\n{question}")
-    answer = await ask_llm(prompt, groq_api_key)
+    try:
+        answer = await ask_llm(prompt, groq_api_key)
+    except APIError:
+        await message.answer("Не удалось получить ответ. Попробуй ещё раз или загрузи материал поменьше")
+        return
     await send_too_long_message(message, answer)
-
-
-@router.message(F.text == "Создать тест")
-async def process_test_button(message: Message) -> None:
-    """Обрабатывает нажатие кнопки "Создать тест" """
-    await message.answer("Здесь ты можешь создавать тесты по своим учебным материалам")
-
-
-@router.message(F.text == "Карточки")
-async def process_cards_button(message: Message) -> None:
-    """Обрабатывает нажатие кнопки "Карточки" """
-    await message.answer("Здесь будут создаваться карточки для запоминания информации")
-
-
-@router.message(F.text == "Мой прогресс")
-async def process_progress_button(message: Message) -> None:
-    """Обрабатывает нажатие кнопки "Мой прогресс" """
-    await message.answer("Здесь будет отображаться твой прогресс обучения")
