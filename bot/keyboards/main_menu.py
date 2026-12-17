@@ -7,7 +7,6 @@ def get_main_menu() -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="Задать вопрос")],
         [KeyboardButton(text="Создать тест")],
-        [KeyboardButton(text="Карточки")],
         [KeyboardButton(text="Мой прогресс")]
     ]
 

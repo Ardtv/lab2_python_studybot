@@ -133,13 +133,6 @@ async def process_test_answer(callback: CallbackQuery, state: FSMContext) -> Non
         await state.update_data(questions=[], current_question=0, user_answers=[])
 
 
-@router.message(F.text == "Карточки")
-async def process_cards_button(message: Message, state: FSMContext) -> None:
-    """Обрабатывает нажатие кнопки "Карточки" """
-    await state.set_state(None)
-    await message.answer("Здесь будут создаваться карточки для запоминания информации")
-
-
 @router.message(F.text == "Мой прогресс")
 async def process_progress_button(message: Message, state: FSMContext) -> None:
     """Обрабатывает нажатие кнопки "Мой прогресс" """
