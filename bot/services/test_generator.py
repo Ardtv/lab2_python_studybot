@@ -18,4 +18,5 @@ async def generate_test(document_text: str, api_key: str) -> str:
               "Верни только JSON без пояснений и лишнего текста\n\n"
               f"Формат ответа: {TEST_FORMAT_EXAMPLE}\n\n"
               f"Учебный материал: {document_text}")
-    return await ask_llm(prompt, api_key)
+    answer = await ask_llm(prompt, api_key)
+    return answer.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()

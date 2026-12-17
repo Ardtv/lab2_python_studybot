@@ -11,7 +11,7 @@ from groq import APIError
 router = Router()
 
 
-async def send_too_long_message(message: Message, text: str) -> None:
+async def send_long_message(message: Message, text: str) -> None:
     """Отправляет длинный текст несколькими сообщениями"""
     max_length = 4_000
     for start in range(0, len(text), max_length):
@@ -108,14 +108,27 @@ async def process_test_answer(callback: CallbackQuery, state: FSMContext) -> Non
         await send_test_question(callback.message, state)
     else:
         correct_answers = 0
-        for question, user_answer in zip(questions, user_answers):
-            if user_answer + 1 == question["correct"]:
+        review_lines: list[str] = []
+        for number, (question, user_answer) in enumerate(zip(questions, user_answers), start=1):
+            is_correct = user_answer + 1 == question["correct"]
+            if is_correct:
                 correct_answers += 1
+                result = "Верно"
+            else:
+                result = "Неверно"
+            review_lines.append(
+                f"Вопрос {number}: {question['question']}\n"
+                f"Твой ответ: {question['options'][user_answer]}\n"
+                f"Результат: {result}")
+            if not is_correct:
+                review_lines.append(
+                    f"Правильный ответ: "
+                    f"{question['options'][question['correct'] - 1]}")
         total_questions = len(questions)
         await callback.message.answer(
             f"Тест завершен!\n"
-            f"Твой результат: {correct_answers} из {total_questions}"
-        )
+            f"Твой результат: {correct_answers} из {total_questions}")
+        await send_long_message(callback.message, "\n\n".join(review_lines))
         await state.set_state(None)
         await state.update_data(questions=[], current_question=0, user_answers=[])
 
@@ -149,4 +162,5 @@ async def process_user_question(message: Message, state: FSMContext, groq_api_ke
     except APIError:
         await message.answer("Не удалось получить ответ. Попробуй ещё раз или загрузи материал поменьше")
         return
-    await send_too_long_message(message, answer)
+    await send_long_message(message, answer)
+
