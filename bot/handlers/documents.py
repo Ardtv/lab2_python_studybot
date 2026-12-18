@@ -3,12 +3,12 @@ from aiogram.types import Message
 from pathlib import Path
 from bot.services.document_processor import extract_text_from_pdf, extract_text_from_txt
 from aiogram.fsm.context import FSMContext
+from bot.services.database import save_document
 
 router = Router()
 
 MAX_FILE_SIZE = 20 * 1024 * 1024
-UPLOAD_DIR = Path("data/uploads")
-
+UPLOAD_DIR = Path(__file__).resolve().parents[2] / "data" / "uploads"
 
 @router.message(F.document)
 async def process_document(message: Message, state: FSMContext) -> None:
@@ -34,6 +34,7 @@ async def process_document(message: Message, state: FSMContext) -> None:
         await message.answer(str(error))
         return
     await state.update_data(document_text=extracted_text, document_name=file_name)
+    save_document(message.from_user.id, file_name)
     await message.answer(
         f"Файл {file_name} успешно сохранен!\n"
         f"Размер: {document.file_size} байт"

@@ -6,6 +6,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from bot.services.llm_service import ask_llm
 from bot.services.test_generator import generate_test
+from bot.services.database import save_test_result, get_recent_results, get_recent_documents
 from groq import APIError
 
 router = Router()
@@ -129,6 +130,7 @@ async def process_test_answer(callback: CallbackQuery, state: FSMContext) -> Non
             f"Тест завершен!\n"
             f"Твой результат: {correct_answers} из {total_questions}")
         await send_long_message(callback.message, "\n\n".join(review_lines))
+        save_test_result(callback.from_user.id, data.get("document_name", "без названия"), correct_answers, total_questions,)
         await state.set_state(None)
         await state.update_data(questions=[], current_question=0, user_answers=[])
 
@@ -137,7 +139,19 @@ async def process_test_answer(callback: CallbackQuery, state: FSMContext) -> Non
 async def process_progress_button(message: Message, state: FSMContext) -> None:
     """Обрабатывает нажатие кнопки "Мой прогресс" """
     await state.set_state(None)
-    await message.answer("Здесь будет отображаться твой прогресс обучения")
+    results = get_recent_results(message.from_user.id)
+    documents = get_recent_documents(message.from_user.id)
+    if not results and not documents:
+        await message.answer("Пока нет данных. Загрузите материал и пройдите тест")
+        return
+    else:
+        lines = ["Последние тесты:"]
+        for name, score, total, date in results:
+            lines.append(f"{name}: {score} из {total} ({date})")
+        lines.append("\nЗагруженные документы:")
+        for name, date in documents:
+            lines.append(f"{name} - {date}")
+        await send_long_message(message, "\n".join(lines))
 
 
 @router.message(QuestionState.waiting_for_question, F.text)

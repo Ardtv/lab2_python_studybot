@@ -4,6 +4,7 @@ import os
 
 from aiogram import Bot, Dispatcher
 from dotenv import load_dotenv
+from bot.services.database import init_db
 
 from bot.handlers.start import router
 from bot.handlers.menu import router as menu_router
@@ -18,6 +19,7 @@ async def main() -> None:
         """
 
     load_dotenv()
+    init_db()
     token = os.getenv("BOT_TOKEN")
     groq_api_key = os.getenv("GROQ_API_KEY")
     if not token:
