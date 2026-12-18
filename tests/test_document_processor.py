@@ -1,9 +1,9 @@
 from pathlib import Path
-from pypdf import PdfWriter
 
 import pytest
+from pypdf import PdfWriter
 
-from bot.services.document_processor import extract_text_from_txt, extract_text_from_pdf
+from bot.services.document_processor import extract_text_from_pdf, extract_text_from_txt
 
 
 def test_extract_text_from_txt_success(tmp_path: Path) -> None:

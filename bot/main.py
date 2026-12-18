@@ -4,19 +4,19 @@ import os
 
 from aiogram import Bot, Dispatcher
 from dotenv import load_dotenv
-from bot.services.database import init_db
 
-from bot.handlers.start import router
-from bot.handlers.menu import router as menu_router
 from bot.handlers.documents import router as documents_router
+from bot.handlers.menu import router as menu_router
+from bot.handlers.start import router
+from bot.services.database import init_db
 
 
 async def main() -> None:
     """Основная функция приложения.
-        Загружает настройки, создаёт бота и диспетчер,
-        подключает обработчики и запускает получение
-        обновлений от Telegram.
-        """
+    Загружает настройки, создаёт бота и диспетчер,
+    подключает обработчики и запускает получение
+    обновлений от Telegram.
+    """
 
     load_dotenv()
     init_db()

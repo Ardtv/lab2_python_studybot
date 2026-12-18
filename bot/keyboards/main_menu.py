@@ -1,4 +1,4 @@
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
+from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
 
 
 def get_main_menu() -> ReplyKeyboardMarkup:
@@ -7,10 +7,7 @@ def get_main_menu() -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="Задать вопрос")],
         [KeyboardButton(text="Создать тест")],
-        [KeyboardButton(text="Мой прогресс")]
+        [KeyboardButton(text="Мой прогресс")],
     ]
 
-    return ReplyKeyboardMarkup(
-        keyboard=keyboard,
-        resize_keyboard=True
-    )
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True)

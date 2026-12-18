@@ -26,22 +26,16 @@ def is_text_readable(text: str) -> bool:
 
 def recognize_page(page: pymupdf.Page) -> str:
     """Распознаёт текст страницы PDF с помощью OCR"""
-    pixmap = page.get_pixmap(
-        matrix=pymupdf.Matrix(3, 3),
-        alpha=False)
-    image = Image.frombytes(
-        "RGB",
-        (pixmap.width, pixmap.height),
-        pixmap.samples)
-    return pytesseract.image_to_string(
-        image,
-        lang="rus+eng",
-        config="--psm 6")
+    pixmap = page.get_pixmap(matrix=pymupdf.Matrix(3, 3), alpha=False)
+    image = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+    return pytesseract.image_to_string(image, lang="rus+eng", config="--psm 6")
 
 
 def extract_text_from_pdf(file_path: Path) -> str:
     """Извлекает текст из PDF с автоматическим использованием OCR"""
     try:
+        if not file_path.exists():
+            raise FileNotFoundError(f"Файл не найден: {file_path}")
         with pymupdf.open(file_path) as pdf:
             if pdf.needs_pass:
                 raise ValueError("Не удалось прочитать PDF-файл: документ защищён паролем")
